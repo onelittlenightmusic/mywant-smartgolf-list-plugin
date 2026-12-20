@@ -52,6 +52,7 @@ wantType:
       suggest:
         before: first_at
         fact: "{first_store}の{first_time}が空いてる"
+        open: {url: first_url, goto_values: first_goto_values}
     - name: restart
       description: 空き枠を探し直す
       suggest:
