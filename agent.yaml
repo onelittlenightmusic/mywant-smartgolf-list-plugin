@@ -32,3 +32,23 @@ agent:
       label: current
       persistent: true
       onFetchData: "available_times[0].time"
+    - name: first_at
+      type: string
+      label: current
+      persistent: true
+      onFetchData: "available_times[0].goto_values.value"
+    - name: first_store
+      type: string
+      label: current
+      persistent: true
+      onFetchData: "available_times[0].store"
+    - name: first_url
+      type: string
+      label: current
+      persistent: true
+      onFetchData: "available_times[0].url"
+    - name: first_goto_values
+      type: object
+      label: current
+      persistent: true
+      onFetchData: "available_times[0].goto_values"

@@ -43,6 +43,21 @@ wantType:
     - name: find_slot
       description: 予約がなくなったとき、代わりの空き時間を探す
       attends: [rebook]
+    # Offered to whoever stays on it (mywant's want_suggest.go;
+    # spec.answer.visitor): the earliest slot's page, while it is to come
+    # (goto, opened by their page with the way to the slot shown); once it
+    # has gone, the slots searched again (the standard restart).
+    - name: goto
+      description: 予約ページを開いて、その枠まで案内する
+      suggest:
+        before: first_at
+        fact: "{first_store}の{first_time}が空いてる"
+    - name: restart
+      description: 空き枠を探し直す
+      suggest:
+        after: first_at
+        fact: "いちばん早い{first_time}の枠はもう過ぎた"
+        done: "探し直したよ。いちばん早いのは{first_store}の{first_time}"
 
   state:
     - name: skill_timeout_seconds
@@ -129,6 +144,45 @@ wantType:
       exposable: true
       fetchFrom: mrs_raw_output
       onFetchData: "available_times[0].time"
+
+    # The earliest slot as a place to go (want_suggest.go's goto): when it
+    # is (the slot's own value, RFC3339), its store, its page and the values
+    # its way is filled with.
+    - name: first_at
+      description: When the earliest available slot starts (RFC3339)
+      type: string
+      label: current
+      persistent: true
+      initialValue: ""
+      fetchFrom: mrs_raw_output
+      onFetchData: "available_times[0].goto_values.value"
+
+    - name: first_store
+      description: Store of the earliest available slot (e.g. 北新宿店)
+      type: string
+      label: current
+      persistent: true
+      initialValue: ""
+      fetchFrom: mrs_raw_output
+      onFetchData: "available_times[0].store"
+
+    - name: first_url
+      description: Booking page of the earliest available slot
+      type: string
+      label: current
+      persistent: true
+      initialValue: ""
+      fetchFrom: mrs_raw_output
+      onFetchData: "available_times[0].url"
+
+    - name: first_goto_values
+      description: The values the way to the earliest slot is filled with (goto_template)
+      type: object
+      label: current
+      persistent: true
+      initialValue: {}
+      fetchFrom: mrs_raw_output
+      onFetchData: "available_times[0].goto_values"
 
     - name: goto_template
       description: >
