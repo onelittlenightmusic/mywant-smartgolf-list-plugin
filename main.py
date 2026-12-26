@@ -137,6 +137,30 @@ def goto_values(room: str, value: str, name: str, when: str = "") -> dict:
     return {"room": room, "bay": bay, "value": value, "when": when, "name": name}
 
 
+# 部屋の一覧が出たか。出なかったページは何だったか（本文）も読んでおく —
+# 「空きがない」と「読めなかった」は別のこと。
+PAGE_CHECK = [
+    {"type": "customStep", "name": "if", "parameters": {
+        "condition": {"selector_exists": 'input[type="radio"]'},
+        "then": [{"type": "customStep", "name": "setResult", "parameters": {"key": "has_rooms", "value": True}}],
+        "else": [
+            {"type": "customStep", "name": "setResult", "parameters": {"key": "has_rooms", "value": False}},
+            {"type": "customStep", "name": "read", "parameters": {"selector": "body", "as": "page_text"}},
+        ],
+    }},
+]
+
+
+def check_page(result: dict) -> None:
+    """部屋の一覧が出なかったページなら、わけを言って失敗する。"""
+    if result.get("has_rooms") is not False:
+        return
+    text = result.get("page_text") or ""
+    if "ロボット" in text:
+        raise RuntimeError("サイトが「ロボットではないことの確認」を表示したため読めませんでした。ブラウザで予約ページを開いて確認してください")
+    raise RuntimeError("予約ページに部屋の一覧が表示されませんでした")
+
+
 def scrape_location_worker(url: str) -> list[dict]:
     """1店舗分を browser_run 経由でスクレイピングする（拡張が1タブで全部屋を巡回）。"""
     loc_name = url.split("/")[5]
@@ -150,7 +174,8 @@ def scrape_location_worker(url: str) -> list[dict]:
     # quiet: 空き状況の確認はユーザーの行動を妨げない。ログイン切れなどでも
     # 通知を出さず、タブも残さない。
     # 一店ずつ読むときは、一店にかけられるのは全体（skill_timeout_seconds）の五分の一まで。
-    result = browser_run(url, ROOM_STEPS, timeout_ms=240000 if WORKERS > 1 else 110000, quiet=True)
+    result = browser_run(url, ROOM_STEPS + PAGE_CHECK, timeout_ms=240000 if WORKERS > 1 else 110000, quiet=True)
+    check_page(result)
     rooms = result.get("rooms") or []
 
     room_data: list[dict] = []
@@ -247,6 +272,12 @@ def main() -> None:
                 failed_locs.add(loc)
                 errors.append(f"{loc}: {exc}")
                 update_progress(loc, 100, f"{loc} ERROR")
+
+    # 一店も読めなかったら空き0件ではなく失敗。前回の空きとメモはそのまま残る。
+    if len(failed_locs) == len(LOCATIONS):
+        reasons = list(dict.fromkeys(e.split(": ", 1)[1] for e in errors))
+        print(json.dumps({"error": "どの店の空きも読めませんでした: " + " / ".join(reasons)}, ensure_ascii=False), flush=True)
+        sys.exit(1)
 
     # 時刻順に。店ごとの並列取得は終わった順に混ざるので、ここで並べ直す。
     all_data.sort(key=lambda d: (d["date"], d["time"], d["store"], d["room"]))
